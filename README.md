@@ -89,7 +89,7 @@ npm test
 
 ## Устройство
 
-Next.js, TypeScript, Tailwind CSS, Motion, PostgreSQL (локально — PGlite).
+Next.js, TypeScript, Tailwind CSS, Three.js, GSAP ScrollTrigger, Motion, PostgreSQL (локально — PGlite).
 
 | Путь | Что внутри |
 | :--- | :--- |
@@ -99,5 +99,11 @@ Next.js, TypeScript, Tailwind CSS, Motion, PostgreSQL (локально — PGli
 | `src/lib/schema.ts`, `seed.ts` | Таблицы и начальные данные |
 | `src/app/api` | API |
 | `src/components` | Интерфейс |
+| `src/components/stage` | 3D-мойка: сцена, шейдеры грязи, пены и воды, связь с прокруткой |
+| `public/3d` | Модель машины и готовые кадры для устройств без 3D |
 | `DESIGN.md` | Правила дизайна |
 | `spec.md` | Техническая спецификация |
+
+## Чужие материалы
+
+3D-модель машины: [Car Concept](https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept), © 2024 Eric Chadwick, Darmstadt Graphics Group GmbH, лицензия [CC BY 4.0](https://creativecommons.org/licenses/by/4.0/). Логотипы, номер и текстуры удалены, геометрия сжата, материалы заменены. Декодер Draco: Google, Apache 2.0. Подробности в `public/3d/LICENSE.txt`.

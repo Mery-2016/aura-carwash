@@ -2,7 +2,9 @@
   "name": "aura-carwash",
   "version": "1.0.0",
   "private": true,
-  "engines": { "node": ">=22.19" },
+  "engines": {
+    "node": ">=22.19"
+  },
   "scripts": {
     "dev": "next dev",
     "build": "next build",
@@ -13,13 +15,15 @@
   },
   "dependencies": {
     "@electric-sql/pglite": "^0.6.4",
+    "gsap": "^3.15.1",
     "jose": "^6.3.1",
     "lucide-react": "^1.96.0",
     "motion": "^15.0.3",
     "next": "^16.5.3",
     "pg": "^8.23.1",
     "react": "^19.3.1",
-    "react-dom": "^19.3.1"
+    "react-dom": "^19.3.1",
+    "three": "^0.188.0"
   },
   "devDependencies": {
     "@tailwindcss/postcss": "^4.3.5",
@@ -27,6 +31,7 @@
     "@types/pg": "^8.23.1",
     "@types/react": "^19.3.4",
     "@types/react-dom": "^19.3.0",
+    "@types/three": "^0.188.0",
     "tailwindcss": "^4.3.5",
     "typescript": "^7.1.2"
   }

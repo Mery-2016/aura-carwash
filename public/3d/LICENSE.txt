@@ -1,0 +1,7 @@
+car.glb: "Car Concept", © 2024 Eric Chadwick, Darmstadt Graphics Group GmbH. CC BY 4.0
+https://creativecommons.org/licenses/by/4.0/
+https://github.com/KhronosGroup/glTF-Sample-Assets/tree/main/Models/CarConcept
+Based on "Free Concept Car 004" by Unity Fan (CC0).
+Changes for this project: textures, logos, licence plate and paint variants removed, materials replaced.
+
+draco/: Draco decoder, © Google, Apache License 2.0, https://github.com/google/draco
