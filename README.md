@@ -6,7 +6,7 @@
 
 | Что | Ссылка |
 | :--- | :--- |
-| Сайт | _добавить после публикации_ |
+| Сайт | https://aura-carwash-production.up.railway.app |
 | Telegram-бот | https://t.me/WashifyTashBot |
 
 ## Входы
