@@ -9,7 +9,21 @@ const STEPS = [
   { name: "Свет", at: 82, text: "Сушим мягким полотенцем и проверяем кузов под лампами: на чистом лаке отражение ровное." },
 ];
 
-/** Первый экран и мойка: одна 3D-машина, которой управляет прокрутка */
+/** Фото первого экрана: загруженное владельцем или стандартное, для телефона отдельный кадр */
+function Photo({ src, className }: { src: string; className: string }) {
+  const cls = `absolute inset-0 size-full object-cover ${className}`;
+  if (src) return <img src={src} alt="" className={cls} />;
+  return (
+    <picture>
+      <source media="(max-aspect-ratio: 1/1)" type="image/avif" srcSet="/hero/tall.avif" />
+      <source media="(max-aspect-ratio: 1/1)" srcSet="/hero/tall.webp" />
+      <source type="image/avif" srcSet="/hero/wide.avif" />
+      <img src="/hero/wide.webp" alt="" fetchPriority="high" className={cls} />
+    </picture>
+  );
+}
+
+/** Первый экран с фото, затем мойка: 3D-машина, которой управляет прокрутка */
 export function WashStage({ title, photo, children }: { title: string; photo: string; children: React.ReactNode }) {
   const root = useRef<HTMLElement>(null);
   const canvas = useRef<HTMLCanvasElement>(null);
@@ -48,7 +62,9 @@ export function WashStage({ title, photo, children }: { title: string; photo: st
         const lift = portrait ? 0.1 : 0.13;
         tl.to(".stage-title", { yPercent: -45, opacity: 0, duration: 11 }, 2)
           .to(".stage-hero", { autoAlpha: 0, y: -30, duration: 6 }, 2)
-          .to(".stage-photo", { opacity: 0, duration: 8 }, 3)
+          .to(".hero-move", { scale: 1.1, yPercent: -5, duration: 11 }, 0)
+          .to(".stage-photo", { autoAlpha: 0, duration: 6 }, 2)
+          .fromTo(cv, { opacity: 0 }, { opacity: 1, duration: 5 }, 6)
           .to(s, { az: 1.12, dist: 7.7, el: 0.12, lift, duration: 18, ...cam }, 4)
           .to(s, { dirt: 1, duration: 17 }, 10)
           // пена: арка идёт от носа к корме
@@ -89,7 +105,13 @@ export function WashStage({ title, photo, children }: { title: string; photo: st
 
       const io = new IntersectionObserver(([e]) => (e.isIntersecting ? stage!.play() : stage!.pause()));
       io.observe(el);
-      const move = (e: PointerEvent) => e.pointerType === "mouse" && stage!.point((e.clientX / innerWidth) * 2 - 1, (e.clientY / innerHeight) * 2 - 1);
+      const shift = { duration: 1.1, ease: "power2.out" };
+      const px = gsap.quickTo(".hero-move", "x", shift), py = gsap.quickTo(".hero-move", "y", shift);
+      const move = (e: PointerEvent) => {
+        if (e.pointerType !== "mouse") return;
+        const x = (e.clientX / innerWidth) * 2 - 1, y = (e.clientY / innerHeight) * 2 - 1;
+        stage!.point(x, y); px(x * -14); py(y * -9);
+      };
       addEventListener("pointermove", move, { passive: true });
       off.push(() => io.disconnect(), () => removeEventListener("pointermove", move));
       setReady(true);
@@ -111,10 +133,17 @@ export function WashStage({ title, photo, children }: { title: string; photo: st
   return (
     <section ref={root} id="top" className="stage" data-flat={flat || undefined} aria-label="AURA Detail & Wash">
       <div className="stage-pin">
-        <h1 className={`stage-title wrap absolute inset-x-0 top-[13svh] text-[clamp(3rem,10.2vw,10rem)] leading-[0.92] !font-medium tracking-[-0.055em] md:top-[11svh] ${flat ? "z-[1]" : ""}`}>{title}</h1>
-        {!photo && flat && <img src="/3d/hero.webp" alt="" className="absolute inset-0 size-full object-cover object-[50%_100%]" />}
+        <h1 className={`stage-title wrap absolute inset-x-0 top-[13svh] text-[clamp(3rem,10.2vw,10rem)] leading-[0.92] !font-medium tracking-[-0.055em] md:top-[11svh] z-[1]`}>{title}</h1>
         <canvas ref={canvas} aria-hidden className={`pointer-events-none absolute inset-0 size-full transition-opacity duration-300 ${ready ? "" : "opacity-0"} ${flat ? "hidden" : ""}`} />
-        {photo && <div className="stage-photo absolute inset-0"><img src={photo} alt="" className="size-full object-cover" /><div className="absolute inset-0 bg-bay/55" /><p aria-hidden className="wrap absolute inset-x-0 top-[13svh] font-display text-[clamp(3rem,10.2vw,10rem)] leading-[0.92] font-medium tracking-[-0.055em] md:top-[11svh]">{title}</p></div>}
+        <div className="stage-photo absolute inset-0" aria-hidden>
+          <div className="hero-move absolute -inset-[3%]">
+            <Photo src={photo} className="hero-dim" />
+            <div className="hero-shade absolute inset-0" />
+            <Photo src={photo} className="hero-lit" />
+          </div>
+          <div className="hero-tint absolute inset-0" />
+          <div className="hero-beam absolute inset-y-0 left-0 w-[45%]" />
+        </div>
         <div className="absolute inset-x-0 top-0 h-28 bg-linear-to-b from-[#0b0e10]/90 to-transparent" aria-hidden />
         <div className="stage-hero absolute inset-x-0 bottom-0 z-[1] bg-linear-to-t from-[#0b0e10] to-transparent pt-24 pb-[max(20px,env(safe-area-inset-bottom))] md:pb-9">{children}</div>
         {!flat && steps}
