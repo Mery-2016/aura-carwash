@@ -14,7 +14,7 @@ const ok = (cond, name, info = "") => { cond ? passed++ : failed++; console.log(
 
 const tomorrow = new Date(Date.now() + 29 * 3600_000).toISOString().slice(0, 10);
 const inbox = [], sent = [], toolResults = [];
-let aiDown = false, busyOnce = true;
+let aiDown = false, busyOnce = true, dropSends = 0, hook = null;
 const call = (name, args) => ({ role: "assistant", content: null, tool_calls: [{ id: `c${Math.random()}`, type: "function", function: { name, arguments: JSON.stringify(args) } }] });
 function model(messages) {
   const last = messages.at(-1);
@@ -37,12 +37,14 @@ const mock = createServer(async (req, res) => {
   if (req.url.endsWith("/chat/completions") && busyOnce) { busyOnce = false; return json({ error: "limit" }, 429); }
   if (req.url.endsWith("/chat/completions")) return aiDown ? json({ error: "down" }, 500) : json({ choices: [{ message: model(b.messages) }] });
   if (req.url.endsWith("/getUpdates")) { for (let i = 0; i < 20 && !inbox.length; i++) await sleep(100); return json({ ok: true, result: inbox.splice(0) }); }
-  if (req.url.endsWith("/sendMessage")) sent.push(b);
+  if (req.url.endsWith("/setWebhook")) hook = b;
+  if (req.url.endsWith("/sendMessage")) { if (dropSends > 0) { dropSends--; return req.socket.destroy(); } sent.push(b); }
   json({ ok: true, result: true });
 }).listen(MOCK);
 
+const env = { ...process.env, RAILWAY_PUBLIC_DOMAIN: "", DATABASE_URL: "", DATA_DIR: dir, ADMIN_LOGIN: "admin", ADMIN_PASSWORD: "test-admin-1", WASHER_LOGIN: "aziz", WASHER_PASSWORD: "test-washer-1", AI_API_KEY: "mock", AI_BASE_URL: `http://localhost:${MOCK}/v1`, TELEGRAM_BOT_TOKEN: "mock", TELEGRAM_API_URL: `http://localhost:${MOCK}`, TELEGRAM_OWNER_CHAT_ID: "1" };
 const server = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(PORT)], {
-  env: { ...process.env, DATABASE_URL: "", DATA_DIR: dir, ADMIN_LOGIN: "admin", ADMIN_PASSWORD: "test-admin-1", WASHER_LOGIN: "aziz", WASHER_PASSWORD: "test-washer-1", AI_API_KEY: "mock", AI_BASE_URL: `http://localhost:${MOCK}/v1`, TELEGRAM_BOT_TOKEN: "mock", TELEGRAM_API_URL: `http://localhost:${MOCK}`, TELEGRAM_OWNER_CHAT_ID: "1" },
+  env,
   stdio: ["ignore", "ignore", "pipe"],
 });
 let log = ""; server.stderr.on("data", (d) => (log += d));
@@ -151,6 +153,30 @@ try {
   await admin(`/api/admin/escalations/${esc.find((e) => e.question_text.includes("такси")).id}`, "POST", { answer: "Да, 10% по будням" });
   ok((await guest(`/api/ai/chat?session=${session}`)).b.some((m) => m.role === "owner"), "ответ владельца пришёл в чат на сайте");
   ok((await guest("/api/ai/chat?session=tg:77")).s === 400, "чужую переписку из Telegram не прочитать");
+
+  console.log("\nTelegram через webhook");
+  {
+    const port = PORT + 2, hookDir = mkdtempSync(path.join(tmpdir(), "aura-hook-"));
+    const second = spawn(process.execPath, ["node_modules/next/dist/bin/next", "start", "-p", String(port)], { env: { ...env, DATA_DIR: hookDir, RAILWAY_PUBLIC_DOMAIN: "aura.test" }, stdio: "ignore" });
+    try {
+      for (let i = 0; i < 80 && !hook; i++) await sleep(250);
+      ok(hook?.url === "https://aura.test/api/telegram/webhook" && hook.secret_token?.length === 64, "webhook установлен на публичный адрес с секретом", hook?.url);
+      const push = (id, text, secret = hook.secret_token) => fetch(`http://localhost:${port}/api/telegram/webhook`, { method: "POST", headers: { "content-type": "application/json", "x-telegram-bot-api-secret-token": secret }, body: JSON.stringify({ update_id: id, message: { text, chat: { id: 88, type: "private" }, from: {} } }) }).then((r) => r.status);
+      const got = () => sent.filter((m) => m.chat_id === "88").length;
+      ok((await push(1, "/start", "wrong")) === 403, "чужой запрос без секрета отклонён");
+      dropSends = 2;
+      ok((await push(2, "/start")) === 200, "сообщение принято");
+      for (let i = 0; i < 50 && !got(); i++) await sleep(100);
+      ok(got() === 1, "ответ доставлен, хотя связь оборвалась два раза", got());
+      await push(2, "/start"); await push(3, "/id");
+      for (let i = 0; i < 30 && got() < 2; i++) await sleep(100);
+      await sleep(300);
+      ok(got() === 2, "повторно присланное сообщение не обработано второй раз", got());
+    } finally {
+      second.kill(); await sleep(500);
+      try { rmSync(hookDir, { recursive: true, force: true }); } catch {}
+    }
+  }
 
   console.log("\nПрочее");
   await admin(`/api/admin/washers/${nw.b.id}`, "PATCH", { is_active: false });
